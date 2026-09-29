@@ -287,3 +287,10 @@ func TestSkipsBodyLoggingForSecretRoutes(t *testing.T) {
 		}
 	}
 }
+
+
+func TestWeComPreviewSecretRedaction(t *testing.T) {
+	if got := sanitizeBody(`{"preview_token":"private-preview","subject":"alice"}`); got != `{"preview_token":"***","subject":"alice"}` {
+		t.Fatal(got)
+	}
+}
