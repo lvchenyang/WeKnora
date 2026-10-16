@@ -59,10 +59,7 @@ func wecomDB(t *testing.T) *gorm.DB {
 			t.Fatal(err)
 		}
 	}
-	path := "../../../migrations/sqlite/000037_wecom_login.up.sql"
-	if pgDSN != "" {
-		path = "../../../migrations/versioned/000119_wecom_login.up.sql"
-	}
+	path := wecomMigrationPath(t, pgDSN != "", "up")
 	migration, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +71,21 @@ func wecomDB(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 	return db
+}
+
+// wecomMigrationPath resolves by suffix: the migration is renumbered whenever
+// upstream claims its version number, and no test should need editing then.
+func wecomMigrationPath(t *testing.T, forPostgres bool, direction string) string {
+	t.Helper()
+	dir := "../../../migrations/sqlite"
+	if forPostgres {
+		dir = "../../../migrations/versioned"
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, "*_wecom_login."+direction+".sql"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("want exactly one WeCom %s migration in %s, got %v (err: %v)", direction, dir, matches, err)
+	}
+	return matches[0]
 }
 
 func identityFixture(t *testing.T, db *gorm.DB) *types.WeComIdentity {
@@ -313,10 +325,7 @@ func TestWeComSwitchCannotSubstituteAnotherSession(t *testing.T) {
 
 func TestWeComMigrationRollbackPreservesAccounts(t *testing.T) {
 	db := wecomDB(t)
-	path := "../../../migrations/sqlite/000037_wecom_login.down.sql"
-	if os.Getenv("WECOM_TEST_POSTGRES_DSN") != "" {
-		path = "../../../migrations/versioned/000119_wecom_login.down.sql"
-	}
+	path := wecomMigrationPath(t, os.Getenv("WECOM_TEST_POSTGRES_DSN") != "", "down")
 	sql, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -371,12 +380,8 @@ func TestWeComMigrationRollbackRevokesExternalSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	externalTokens := []*types.AuthToken{access, refresh, inconsistent}
-	prefix := "../../../migrations/sqlite/000037_wecom_login"
-	if os.Getenv("WECOM_TEST_POSTGRES_DSN") != "" {
-		prefix = "../../../migrations/versioned/000119_wecom_login"
-	}
 	for _, direction := range []string{"down", "up"} {
-		sql, err := os.ReadFile(prefix + "." + direction + ".sql")
+		sql, err := os.ReadFile(wecomMigrationPath(t, os.Getenv("WECOM_TEST_POSTGRES_DSN") != "", direction))
 		if err != nil {
 			t.Fatal(err)
 		}
