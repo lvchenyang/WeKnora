@@ -154,6 +154,22 @@ class SyncLocalTests(unittest.TestCase):
         self.assert_contains(self.fork, "dison/prod", "local.txt", "local work")
         self.assert_contains(self.fork, "dison/prod", "adapted.txt", "resolved differently")
 
+    def test_duplicate_migration_versions_stop_before_push(self):
+        # rebase 并进上游同号迁移后必须在推送前拦下：重复编号会让
+        # golang-migrate 拒绝加载目录，部署后服务起不来。
+        migrations = self.local / "migrations/versioned"
+        migrations.mkdir(parents=True)
+        (migrations / "000122_wecom_login.up.sql").write_text("-- dison\n")
+        (migrations / "000122_upstream_feature.up.sql").write_text("-- upstream\n")
+        self.git(self.local, "add", "migrations")
+        self.git(self.local, "commit", "-m", "duplicate migration versions")
+        before_fork = self.git(self.fork, "rev-parse", "dison/prod")
+        result = self.sync()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("重复迁移编号", result.stdout)
+        self.assertIn("000122", result.stdout)
+        self.assertEqual(self.git(self.fork, "rev-parse", "dison/prod"), before_fork)
+
     def test_missing_remote_branch_uses_creation_lease(self):
         self.git(self.fork, "update-ref", "-d", "refs/heads/dison/prod")
         self.commit(self.local, "local.txt", "local work")

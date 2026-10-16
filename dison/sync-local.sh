@@ -78,6 +78,21 @@ if ! git rebase origin/main; then
   exit 1
 fi
 
+# rebase 把上游新迁移并进来后，可能和 dison 的企业微信迁移撞上同号。
+# golang-migrate 拒绝加载含重复版本号的目录，部署后服务直接起不来，
+# 所以在推送前拦下。发现重复就把企业微信迁移挪到该目录最大号 + 1。
+for dison_dir in migrations/versioned migrations/sqlite; do
+  dison_dups=$(ls "$dison_dir" 2>/dev/null | grep -E '^[0-9]+_.*\.up\.sql$' | cut -d_ -f1 | sort | uniq -d || true)
+  if [ -n "$dison_dups" ]; then
+    echo "✗ $dison_dir 存在重复迁移编号：$dison_dups" >&2
+    echo "  多为上游新增迁移与企业微信迁移撞号；把企业微信迁移改到该目录最大号 + 1：" >&2
+    echo "    git mv $dison_dir/<旧号>_wecom_login.up.sql $dison_dir/<新号>_wecom_login.up.sql" >&2
+    echo "    （down 文件同样处理；同步更新 website-docs/06-development/06-wecom-login-integration.md 的编号）" >&2
+    echo "  commit 后重跑本脚本。已部署库的版本号修复见该文档第 8 节。" >&2
+    exit 1
+  fi
+done
+
 if ! git push "--force-with-lease=refs/heads/dison/prod:$dison_expected_tip" fork HEAD:refs/heads/dison/prod; then
   echo "✗ 推送未完成。若远端已更新，请先 fetch 并核对远端改动；本地 rebase 结果已保留。" >&2
   exit 1

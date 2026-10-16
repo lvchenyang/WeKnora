@@ -111,7 +111,7 @@ sequenceDiagram
 
 ## 5. 数据、事务与现有授权
 
-PostgreSQL 迁移 `000119_wecom_login`，SQLite 迁移 `000037_wecom_login`：
+PostgreSQL 迁移 `000143_wecom_login`，SQLite 迁移 `000056_wecom_login`（编号规则见第 8 节）：
 
 | 表/字段 | 用途 |
 | --- | --- |
@@ -192,29 +192,30 @@ npm run build
 
 临时关闭：将 `WECOM_AUTH_ENABLED=false` 后重启后端，新入口隐藏，企业微信会话校验拒绝；密码与 OIDC 仍按原策略运行。
 
-### 已部署版本应用本次修复
+### 已部署版本的迁移编号修复
 
-本次未修改已执行的 up migration，没有新增数据库版本。将修复版源码/镜像中的回滚脚本与 `dison/sync-local.sh` 一并更新即可；正常升级无需运行下面的回滚 SQL，不会主动撤销当前线上会话。只更新本机同步脚本不会替换旧镜像内的迁移文件，回退时必须使用本次修复后的 down 文件。
+企业微信迁移文件内容从未变化，只有编号被顺延。正常升级只需部署修复版镜像；只有库中已执行过企业微信迁移时，才需要按下面说明先在数据库上修复版本号。只更新本机同步脚本不会替换旧镜像内的迁移文件，回退时必须使用修复后的 down 文件。
 
-### 迁移编号变更（`000115`/`000034` → `000119`/`000037`）
+**编号历史**：首次交付 `000115`/`000034` → 2026-10-14 避让上游同号的 `000115_pg_search_02511`/`000034_mcp_metadata` 改为 `000119`/`000037` → 2026-10-15 上游发布同号的 `000119_agent_prompts`/`000037_agent_prompts`（#4250）后改为 `000122`/`000040` → 本次 rebase 上游已增至 PostgreSQL `000142` / SQLite `000055` 后改为 `000143`/`000056`。golang-migrate 遇到重复版本号会拒绝加载整个迁移目录，所以企业微信迁移编号必须始终大于同目录内上游的全部编号；同时迁移只执行“大于当前记录版本号”的文件，编号也不能越过上游连号留空号，否则将来发布的上游迁移会被永久跳过。`dison/sync-local.sh` 会在 rebase 后自动预检重复编号并停止。
 
-上游在同期发布了同号段的 PostgreSQL `000115_pg_search_02511` 与 SQLite `000034_mcp_metadata`。golang-migrate 遇到重复版本号会拒绝加载整个迁移目录（所有部署都无法迁移），因此本仓库把企业微信迁移改号为 PostgreSQL `000119`、SQLite `000037`，文件内容与原 `000115` / `000034` 完全一致。
-
-- 线上库**未执行过**旧编号的 `000115_wecom_login` / `000034_wecom_login`（全新库，或停在上游 `000114` / `000033` 及更早）：无需处理，升级后迁移按新编号正常执行。
-- 线上库**已执行过**旧编号（曾部署过含企业微信功能的版本）：`schema_migrations` 中记录的 `115` / `34` 会把上游同号迁移当作已执行而跳过，改号后的企业微信迁移（`119` / `37`）又会因表已存在而失败。部署新版本前先在数据库上修复——依次执行被跳过的上游文件，再把版本标到企业微信迁移的新编号：
+- 线上库**未执行过**任何编号的企业微信迁移（全新库，或版本停在上游当前最大号及更早）：无需处理，升级后迁移按新编号正常执行。
+- 线上库**已执行过**旧编号的企业微信迁移（曾部署过含企业微信功能的版本，版本号为 `115`/`34` 或 `119`/`37`）：`schema_migrations` 里记录的旧版本号会把上游同号迁移当作已执行而跳过，直接升级又会在新编号处因表已存在而失败。部署新版本前先在数据库上修复——把**从当前记录版本号（含）到上游当前最大号**的全部上游 up 文件按编号顺序手工执行，再把版本直接标到企业微信迁移的新编号：
 
   ```bash
-  # 服务器执行：仓库目录内，四个上游文件按顺序执行（容器内已带 POSTGRES_USER/POSTGRES_DB）
+  # 服务器执行：仓库目录内；版本为 115 时从 000115 开始，为 119 时从 000119 开始
   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < migrations/versioned/000115_pg_search_02511.up.sql
   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < migrations/versioned/000116_agent_allowed_tools_explicit_defaults.up.sql
   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < migrations/versioned/000117_messages_attachment_lookup.up.sql
   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < migrations/versioned/000118_mcp_oauth_timestamp_tz.up.sql
-  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE schema_migrations SET version = 119, dirty = false;"'
+  # 000119..000121（agent_prompts / tenant_assistant_config / session_kind）同样依次手工执行
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE schema_migrations SET version = 143, dirty = false;"'
   ```
 
-  SQLite 部署则把 `migrations/sqlite/000034_mcp_metadata`、`000035`、`000036` 三个 up 文件依次执行，并 `UPDATE schema_migrations SET version = 37, dirty = false;`。
+  SQLite 部署把当前版本号（含）到 `000055` 的 up 文件依次执行，并 `UPDATE schema_migrations SET version = 56, dirty = false;`。
 
-  如果已经以新版本启动过并停在 dirty 状态，先核对上述迁移内容均已生效，再用 `scripts/migrate.sh force 119`（SQLite 为 `37`）清除脏标记后重启。
+  如果已经以新版本启动过并停在 dirty 状态，先核对上述迁移内容均已生效，再用 `scripts/migrate.sh force 143`（SQLite 为 `56`）清除脏标记后重启。
+
+  上游编号在持续增长（本说明编写时为 PostgreSQL `000142`、SQLite `000055`）；实际以仓库 `migrations/` 目录和同步脚本的预检提示为准。
 
 ### 安全回退到不支持企业微信的版本
 
@@ -238,14 +239,14 @@ npm run build
 
    确认查询结果为 `0` 且事务提交成功。此操作会终止全部企业微信访问及刷新令牌并清理未完成授权，保留邮箱密码/OIDC 会话、本地账号、空间和权限。
 
-4. 通常保留新增表及字段；如确需删除，保持后端停止，使用修复后的 PostgreSQL `000119_wecom_login.down.sql` 或 SQLite `000037_wecom_login.down.sql`。两个脚本都会在删除来源字段前再次撤销企业微信令牌，防止遗漏手工步骤。down 会删除绑定和审计，不删除原用户；再次 up 后，已撤销令牌仍然无效。
+4. 通常保留新增表及字段；如确需删除，保持后端停止，使用 PostgreSQL `migrations/versioned/000143_wecom_login.down.sql` 或 SQLite `migrations/sqlite/000056_wecom_login.down.sql`。两个脚本都会在删除来源字段前再次撤销企业微信令牌，防止遗漏手工步骤。down 会删除绑定和审计，不删除原用户；再次 up 后，已撤销令牌仍然无效。
 5. 切回旧版本后再启动服务。不要在新版本仍运行时删除 token 来源字段。
 
 **如果此前已执行旧版 down：** 令牌来源已丢失，再次 up 也无法准确识别原企业微信令牌。应先停止服务，经运维确认后撤销所有存量 `auth_tokens`（这会让密码/OIDC 用户也重新登录），并在表存在时清理 `we_com_flows`；核对所有存量令牌均已撤销后再恢复服务。本次代码修复无法自动恢复已丢失的来源信息，不能仅重新执行 up 就视为处理完成。
 
 ### 本机同步与远端保护
 
-`dison/sync-local.sh` 在 rebase 和任何 push 之前，检查本次 fetch 得到的 `fork/dison/prod` 是否存在本地未纳入的提交。已 rebase 但补丁等价的提交允许继续；远端独有改动或无法证明等价的分叉会使脚本停止，需先核对并纳入远端改动。脚本固定本次检查的远端 SHA 作为推送租约，后台 fetch 不会放宽保护；检查后若有人又更新了远端，push 会拒绝覆盖，本地 rebase 结果仍保留。
+`dison/sync-local.sh` 在 rebase 和任何 push 之前，检查本次 fetch 得到的 `fork/dison/prod` 是否存在本地未纳入的提交。已 rebase 但补丁等价的提交允许继续；远端独有改动或无法证明等价的分叉会使脚本停止，需先核对并纳入远端改动。脚本固定本次检查的远端 SHA 作为推送租约，后台 fetch 不会放宽保护；检查后若有人又更新了远端，push 会拒绝覆盖，本地 rebase 结果仍保留。rebase 完成后、推送前，脚本还会检查两个迁移目录是否存在重复版本号（重复编号会让 golang-migrate 拒绝加载目录、部署后启动失败），发现重复即停止并提示改号。若 rebase 在 `internal/database/migration_sqlite_versioned_schema_test.go` 的 `expectedSQLiteMigrationVersion` 处冲突，保留企业微信迁移的编号（当前 `56`，即上游 SQLite 最大号 + 1）。
 
 离线回归测试使用临时本地 bare 仓库，覆盖远端领先、双方分叉、正常 rebase、等价提交重试、首次创建分支，以及推送前远端更新且后台 fetch 的竞争场景：
 
