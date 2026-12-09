@@ -10,3 +10,11 @@
 # disabled），SystemSettings.vue 适配上游新标签页结构后 WeComBindings 仍挂载；
 # range-diff 核对其余文件补丁等价或内容一致，无定制丢失。
 9234a1207940d48e289800babee2b1bf0668b70a
+#
+# 2026-12-09 rebase 到 origin/main：上游 i18n 已拆成 locales/<lang>/*.ts，
+# 下列远端旧 SHA 的补丁被改写为写入对应模块（wecom→auth.ts、问候语→chat.ts），
+# 品牌/企业微信/按钮样式意图均已保留，无定制丢失。
+73ce0fbd228ff903d357d52520326a4c89f097c5
+f0d3b238c9f8075a7df15bb70b55ef119d5e9c15
+cb6853f1fe7b6c0defc791373e97c027fda14d19
+b1dda3301dcf6d9363af26af9ddb3a2298981ecd
