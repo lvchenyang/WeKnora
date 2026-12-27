@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/database"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -335,7 +336,7 @@ func TestSQLiteUTCTimestampsUnderNonUTCTimezone(t *testing.T) {
 	})
 
 	t.Run("auth_tokens DeleteExpiredTokens works on SQLite with UTC expiry", func(t *testing.T) {
-		tokenRepo := NewAuthTokenRepository(db)
+		tokenRepo := NewAuthTokenRepository(db, &config.Config{})
 		nowShanghai := time.Now().In(shanghai)
 		expired := &types.AuthToken{
 			ID:        "tok-exp-1",

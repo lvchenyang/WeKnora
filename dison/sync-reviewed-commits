@@ -18,3 +18,12 @@
 f0d3b238c9f8075a7df15bb70b55ef119d5e9c15
 cb6853f1fe7b6c0defc791373e97c027fda14d19
 b1dda3301dcf6d9363af26af9ddb3a2298981ecd
+#
+# 2026-12-27 rebase 到 origin/main（v0.9.3，8bcba0380）：上游给 RegisterAuthRoutes
+# 增加 RedisClient/ResourceCleaner 参数，并删除 migration_sqlite_versioned_schema_test.go
+# 的 expectedSQLiteMigrationVersion 等静态清单（schema 核对改为 schema_parity_test.go
+# 动态比对）。下列两个远端提交的补丁据此改写：user.go 保留 config/dialect 双导入，
+# router.go 采用新签名并保留 RegisterWeComAuthRoutes；迁移改名、后缀定位与重复编号
+# 守卫均保留。range-diff 逐对核对其余 14 个提交补丁等价，无定制丢失。
+ff24053e4e740626b8d868b84d02ecf96c471342
+d08e1568d744f48336bb80d84f1b51acf126241f

@@ -56,7 +56,7 @@ func newGovernanceAPI(t *testing.T) *governanceAPI {
 	tenants := service.NewTenantService(repository.NewTenantRepository(db), nil, nil)
 	members := service.NewTenantMemberService(repository.NewTenantMemberRepository(db), nil, nil, nil)
 	users := service.NewUserService(cfg, repository.NewUserRepository(db),
-		repository.NewAuthTokenRepository(db), tenants, members, nil)
+		repository.NewAuthTokenRepository(db, cfg), tenants, members, nil)
 	keys := service.NewTenantAPIKeyService(repository.NewTenantAPIKeyRepository(db))
 	g := newRBACGuards(cfg, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	router := gin.New()
